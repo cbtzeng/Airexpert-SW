@@ -1,0 +1,41 @@
+[package]
+name = "airexpert_sw"
+version = "0.1.0"
+description = "空壓機 RS485 Modbus 資料採集與雲端上傳"
+authors = ["AirExpert"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "airexpert_sw_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Modbus RTU over USB serial
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-modbus = { version = "0.16", default-features = false, features = ["rtu"] }
+tokio-serial = "5"
+
+# Local SQLite buffer (offline-resilient upload queue)
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+# Supabase REST upload
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+# Misc
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+anyhow = "1"
+

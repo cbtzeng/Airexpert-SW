@@ -1,0 +1,30 @@
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Secrets / local config
+.env
+.env.local
+*.secret.json
+src-tauri/secrets.json
+
+# Local SQLite buffer
+*.sqlite
+*.sqlite-*
+*.db
