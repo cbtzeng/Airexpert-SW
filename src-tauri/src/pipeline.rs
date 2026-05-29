@@ -75,6 +75,108 @@ pub fn should_reconnect(fail_count: u32) -> bool {
     fail_count >= RECONNECT_THRESHOLD
 }
 
+use crate::config::Config;
+use crate::modbus::ModbusRtuReader;
+use crate::state::{AppState, ConnState};
+use crate::supabase::{Machine, SupabaseUploader};
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
+
+/// 背景輪詢迴圈：全自動連線/重連，每回合 emit 事件並更新狀態。
+pub async fn run_pipeline(app: AppHandle, state: Arc<AppState>, cfg: Config) {
+    let uploader = SupabaseUploader::new(&cfg.supabase_url, &cfg.supabase_anon_key);
+    let outbox_path = app
+        .path()
+        .app_data_dir()
+        .map(|d| d.join("outbox.sqlite").to_string_lossy().to_string())
+        .unwrap_or_else(|_| "outbox.sqlite".to_string());
+    if let Some(parent) = std::path::Path::new(&outbox_path).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let outbox = match Outbox::open(&outbox_path, cfg.outbox_cap) {
+        Ok(o) => o,
+        Err(e) => {
+            let _ = app.emit("log", format!("outbox 開啟失敗: {e}"));
+            return;
+        }
+    };
+
+    let machine = Machine {
+        id: cfg.machine_id,
+        name: cfg.machine_name.clone(),
+        model: cfg.machine_model.clone(),
+        modbus_address: cfg.modbus_address,
+    };
+    let _ = uploader.ensure_machine(&machine).await;
+
+    let mut reader = ModbusRtuReader::new(&cfg.serial_port, cfg.modbus_address);
+    let interval = Duration::from_secs(cfg.poll_interval_secs);
+    let mut fail_count = 0u32;
+
+    state.set_conn(ConnState::Connecting);
+    let _ = app.emit("status", state.snapshot());
+
+    loop {
+        if !*state.running.lock().unwrap() {
+            state.set_conn(ConnState::Disconnected);
+            let _ = app.emit("status", state.snapshot());
+            return;
+        }
+
+        let outcome = process_once(&mut reader, &uploader, &outbox, cfg.machine_id, Utc::now()).await;
+        fail_count = next_fail_count(fail_count, &outcome);
+
+        {
+            let mut s = state.status.lock().unwrap();
+            match &outcome {
+                Outcome::Uploaded(r) => {
+                    s.conn = Some(ConnState::Polling);
+                    s.latest = Some((**r).clone());
+                    s.uploaded_count += 1;
+                    s.last_upload_iso = Some(Utc::now().to_rfc3339());
+                    s.last_error = None;
+                }
+                Outcome::Buffered(r) => {
+                    s.conn = Some(ConnState::Polling);
+                    s.latest = Some((**r).clone());
+                    s.buffered_count = outbox.count().unwrap_or(s.buffered_count);
+                    s.last_error = Some("上傳失敗，已暫存".into());
+                }
+                Outcome::DecodeFailed => s.last_error = Some("解碼失敗".into()),
+                Outcome::ReadFailed => s.last_error = Some("讀取失敗".into()),
+            }
+            let _ = app.emit("reading", s.latest.clone());
+            let _ = app.emit("status", s.clone());
+        }
+
+        if should_reconnect(fail_count) {
+            state.set_conn(ConnState::Reconnecting);
+            let _ = app.emit("status", state.snapshot());
+            for backoff in [1u64, 2, 5, 10] {
+                tokio::time::sleep(Duration::from_secs(backoff)).await;
+                let mut probe = ModbusRtuReader::new(&cfg.serial_port, cfg.modbus_address);
+                if probe.read_all().await.is_ok() {
+                    reader = ModbusRtuReader::new(&cfg.serial_port, cfg.modbus_address);
+                    fail_count = 0;
+                    break;
+                }
+            }
+            continue;
+        }
+
+        if matches!(outcome, Outcome::Uploaded(_)) {
+            if drain_one(&uploader, &outbox).await {
+                let mut s = state.status.lock().unwrap();
+                s.buffered_count = outbox.count().unwrap_or(s.buffered_count);
+                let _ = app.emit("status", s.clone());
+            }
+        }
+
+        tokio::time::sleep(interval).await;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
