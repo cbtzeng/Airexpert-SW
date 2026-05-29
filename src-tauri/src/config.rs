@@ -45,16 +45,16 @@ impl Config {
             && self.poll_interval_secs > 0
     }
 
-    /// 從 JSON 檔載入；檔不存在則回傳預設值（並補上新的 machine_id）。
+    /// 從 JSON 檔載入；檔不存在或 JSON 損毀則回傳預設值（並補上新的 machine_id）。
     pub fn load(path: &Path) -> Self {
-        match std::fs::read_to_string(path) {
-            Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
-            Err(_) => {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_else(|| {
                 let mut c = Config::default();
                 c.machine_id = Uuid::new_v4();
                 c
-            }
-        }
+            })
     }
 
     /// 存成 JSON（建立父目錄）。
@@ -92,6 +92,15 @@ mod tests {
     fn load_missing_file_generates_machine_id() {
         let path = std::path::Path::new("/nonexistent/airexpert/config.json");
         let c = Config::load(path);
+        assert_ne!(c.machine_id, Uuid::nil());
+    }
+
+    #[test]
+    fn load_corrupt_file_generates_machine_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        std::fs::write(&path, "not json {{{").unwrap();
+        let c = Config::load(&path);
         assert_ne!(c.machine_id, Uuid::nil());
     }
 
