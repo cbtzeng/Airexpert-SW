@@ -56,6 +56,9 @@ fn spawn_pipeline(handle: tauri::AppHandle, st: Arc<AppState>, cfg: Config) {
 
 #[tauri::command]
 fn start_pipeline(app: tauri::AppHandle, state: State<Arc<AppState>>) -> Result<(), String> {
+    if *state.running.lock().unwrap() {
+        return Err("已在執行中".into());
+    }
     let cfg = Config::load(&config_path(&app));
     if !cfg.is_complete() {
         return Err("設定不完整".into());

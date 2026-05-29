@@ -1,9 +1,9 @@
 //! 輪詢狀態機核心。process_once 為單回合純邏輯，便於測試。
 
 use crate::buffer::Outbox;
-use crate::modbus::{ReadError, RegisterReader};
+use crate::modbus::RegisterReader;
 use crate::protocol::{decode, Reading};
-use crate::supabase::{reading_payload, UploadError, Uploader};
+use crate::supabase::{reading_payload, Uploader};
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
@@ -180,6 +180,8 @@ pub async fn run_pipeline(app: AppHandle, state: Arc<AppState>, cfg: Config) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modbus::ReadError;
+    use crate::supabase::UploadError;
     use crate::modbus::FakeReader;
     use std::collections::VecDeque;
     use std::sync::Mutex;
