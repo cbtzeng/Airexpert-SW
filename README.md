@@ -31,9 +31,10 @@ cd src-tauri && cargo test --lib
 - [x] Supabase 上傳（`supabase.rs`、失敗落 outbox 重試）
 - [x] 背景管線狀態機（`pipeline.rs`、全自動連線/重連）
 - [x] Tauri 指令接線（`lib.rs`）+ Supabase schema（`supabase/schema.sql`）
-- [ ] 前端儀表板 / 設定頁（Plan 2）
+- [x] 前端儀表板 / 設定頁（`src/`：StatusBar、LiveReadings、UploadStatus、SettingsPanel、LogView）
 
 後端管線測試：`cd src-tauri && cargo test --lib`（36 個測試）。
+前端格式化函式測試：`npm test`。
 
 ## 待校正（須實機驗證）
 
