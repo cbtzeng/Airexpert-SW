@@ -120,6 +120,7 @@ mod tests {
         let out = process_once(&mut r, &up, &ob, Uuid::new_v4(), Utc::now()).await;
         assert!(matches!(out, Outcome::Uploaded(_)));
         assert_eq!(ob.count().unwrap(), 0);
+        assert_eq!(*up.reading_calls.lock().unwrap(), 1);
     }
 
     #[tokio::test]
@@ -148,6 +149,17 @@ mod tests {
         ob.enqueue("readings", "{}", "t1").unwrap();
         let up = FakeUploader::new(false);
         assert!(drain_one(&up, &ob).await);
+        assert_eq!(ob.count().unwrap(), 0);
+        assert_eq!(*up.raw_calls.lock().unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn decode_failure_returns_decodefailed_and_buffers_nothing() {
+        let mut r = reader(vec![Ok(vec![0u16; 5])]); // 太短 → 解碼失敗
+        let up = FakeUploader::new(false);
+        let ob = Outbox::open(":memory:", 100).unwrap();
+        let out = process_once(&mut r, &up, &ob, Uuid::new_v4(), Utc::now()).await;
+        assert_eq!(out, Outcome::DecodeFailed);
         assert_eq!(ob.count().unwrap(), 0);
     }
 
