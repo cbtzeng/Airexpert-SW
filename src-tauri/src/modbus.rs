@@ -17,6 +17,43 @@ pub trait RegisterReader: Send {
     async fn read_all(&mut self) -> Result<Vec<u16>, ReadError>;
 }
 
+use tokio_modbus::prelude::*;
+use tokio_serial::SerialStream;
+
+/// 真實 RTU 讀取器：每次 read_all 開啟序列埠、讀取、關閉。
+/// 簡單可靠（每回合短連線），適合輪詢間隔 >= 1s 的場景。
+pub struct ModbusRtuReader {
+    port: String,
+    slave: u8,
+}
+
+impl ModbusRtuReader {
+    pub fn new(port: impl Into<String>, slave: u8) -> Self {
+        Self { port: port.into(), slave }
+    }
+}
+
+#[async_trait::async_trait]
+impl RegisterReader for ModbusRtuReader {
+    async fn read_all(&mut self) -> Result<Vec<u16>, ReadError> {
+        // 9600 8E1（偶校驗），對應協議
+        let builder = tokio_serial::new(&self.port, 9600)
+            .data_bits(tokio_serial::DataBits::Eight)
+            .parity(tokio_serial::Parity::Even)
+            .stop_bits(tokio_serial::StopBits::One)
+            .timeout(std::time::Duration::from_millis(1000));
+        let stream = SerialStream::open(&builder)
+            .map_err(|e| ReadError::Connect(e.to_string()))?;
+        let mut ctx = rtu::attach_slave(stream, Slave(self.slave));
+        let regs = ctx
+            .read_holding_registers(REGISTER_START, REGISTER_COUNT)
+            .await
+            .map_err(|e| ReadError::Read(e.to_string()))?
+            .map_err(|e| ReadError::Read(format!("modbus 例外: {e:?}")))?;
+        Ok(regs)
+    }
+}
+
 /// 測試用：依腳本回傳資料或錯誤。
 #[cfg(test)]
 pub struct FakeReader {
