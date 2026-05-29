@@ -152,6 +152,8 @@ mod tests {
         let p = machine_payload(&m);
         assert_eq!(p["name"], "A1");
         assert_eq!(p["modbus_address"], 1);
+        assert_eq!(p["id"], serde_json::json!(Uuid::nil()));
+        assert_eq!(p["model"], "6080");
     }
 
     #[test]
@@ -170,7 +172,8 @@ mod tests {
         let mock = server.mock(|when, then| {
             when.method(httpmock::Method::POST)
                 .path("/rest/v1/readings")
-                .header("apikey", "testkey");
+                .header("apikey", "testkey")
+                .body_contains("machine_id");
             then.status(201);
         });
         let up = SupabaseUploader::new(server.base_url(), "testkey");
@@ -189,6 +192,6 @@ mod tests {
         let up = SupabaseUploader::new(server.base_url(), "bad");
         let ts = Utc::now();
         let err = up.upload_reading(Uuid::new_v4(), &sample_reading(), ts).await.unwrap_err();
-        matches!(err, UploadError::Http { status: 401, .. });
+        assert!(matches!(err, UploadError::Http { status: 401, .. }));
     }
 }
