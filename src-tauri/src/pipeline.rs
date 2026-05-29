@@ -58,6 +58,23 @@ pub async fn drain_one<U: Uploader>(uploader: &U, outbox: &Outbox) -> bool {
     }
 }
 
+/// 連續讀取失敗達此次數即觸發重連。
+pub const RECONNECT_THRESHOLD: u32 = 3;
+
+/// 依本回合結果更新「連續讀取失敗計數」，回傳新計數。
+/// 讀取成功（Uploaded/Buffered/DecodeFailed 皆代表有讀到/讀通）歸零；ReadFailed +1。
+pub fn next_fail_count(prev: u32, outcome: &Outcome) -> u32 {
+    match outcome {
+        Outcome::ReadFailed => prev + 1,
+        _ => 0,
+    }
+}
+
+/// 是否該重連。
+pub fn should_reconnect(fail_count: u32) -> bool {
+    fail_count >= RECONNECT_THRESHOLD
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,5 +194,25 @@ mod tests {
         let ob = Outbox::open(":memory:", 100).unwrap();
         let up = FakeUploader::new(false);
         assert!(!drain_one(&up, &ob).await);
+    }
+
+    #[test]
+    fn fail_count_increments_on_read_failure() {
+        assert_eq!(next_fail_count(0, &Outcome::ReadFailed), 1);
+        assert_eq!(next_fail_count(2, &Outcome::ReadFailed), 3);
+    }
+
+    #[test]
+    fn fail_count_resets_on_any_read_success() {
+        let r = Box::new(crate::protocol::decode(&ok_regs()).unwrap());
+        assert_eq!(next_fail_count(2, &Outcome::Uploaded(r.clone())), 0);
+        assert_eq!(next_fail_count(2, &Outcome::Buffered(r)), 0);
+        assert_eq!(next_fail_count(2, &Outcome::DecodeFailed), 0);
+    }
+
+    #[test]
+    fn reconnect_only_after_threshold() {
+        assert!(!should_reconnect(2));
+        assert!(should_reconnect(3));
     }
 }
