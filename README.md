@@ -25,11 +25,15 @@ cd src-tauri && cargo test --lib
 
 - [x] 專案 scaffold（Tauri + React-TS）
 - [x] 協議解碼模組 `src-tauri/src/protocol.rs`（含單元測試）
-- [ ] 序列埠列舉與連線（9600 8E1）
-- [ ] Modbus FC03 輪詢（間隔可設）
-- [ ] SQLite 本地暫存 + 上傳佇列
-- [ ] Supabase 上傳（批次 + 重試）
-- [ ] 前端儀表板 / 設定頁
+- [x] 序列埠列舉（`serial.rs`）
+- [x] Modbus FC03 輪詢（`modbus.rs`、間隔可設）
+- [x] SQLite 本地暫存 + 上傳佇列（`buffer.rs`）
+- [x] Supabase 上傳（`supabase.rs`、失敗落 outbox 重試）
+- [x] 背景管線狀態機（`pipeline.rs`、全自動連線/重連）
+- [x] Tauri 指令接線（`lib.rs`）+ Supabase schema（`supabase/schema.sql`）
+- [ ] 前端儀表板 / 設定頁（Plan 2）
+
+後端管線測試：`cd src-tauri && cargo test --lib`（36 個測試）。
 
 ## 待校正（須實機驗證）
 
