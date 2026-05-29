@@ -13,12 +13,17 @@ macOS 桌面應用：透過 USB ↔ RS485 連接空壓機（Modbus RTU），定�
 
 ## 開發
 
+需求：**Node 20.19+ 或 22.12+**（Vite 7 需要）。專案附 `.nvmrc`，可 `nvm use` 切換。
+
 ```bash
+nvm use                  # 切到 .nvmrc 指定的 Node（22）
 npm install              # 安裝前端依賴
 npm run tauri dev        # 啟動 app（開發模式）
 
 # Rust 核心測試
 cd src-tauri && cargo test --lib
+# 前端格式化函式測試
+npm test
 ```
 
 ## 目前進度
