@@ -3,6 +3,7 @@ pub mod config;
 pub mod buffer;
 pub mod supabase;
 pub mod modbus;
+pub mod pipeline;
 
 use protocol::Reading;
 
