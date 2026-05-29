@@ -45,7 +45,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 async-trait = "0.1"
 ```
 
-> `async-trait` 把 trait 的 async 方法包成 `Pin<Box<dyn Future + Send>>`，保證背景任務 `tauri::async_runtime::spawn`（要求 Send future）能編譯通過。
+> `async-trait` 把 trait 的 async 方法包成 boxed future，讓 trait 易於以泛型/dyn 使用、trait 定義乾淨。（背景任務改跑在專屬 OS 執行緒的 current-thread runtime，見 Task 10，故不要求 Send future——`rusqlite::Connection` 為 `!Send`。）
 
 在檔案最後新增（若無 `[dev-dependencies]` 區塊則新建）：
 
@@ -1344,6 +1344,19 @@ fn get_status(state: State<Arc<AppState>>) -> StatusSnapshot {
     state.snapshot()
 }
 
+/// 在專屬 OS 執行緒上以 current-thread runtime 跑 pipeline。
+/// 這樣 run_pipeline 的 future 不必是 Send（rusqlite::Connection 為 !Send），
+/// Outbox/連線都留在這條執行緒上。
+fn spawn_pipeline(handle: tauri::AppHandle, st: Arc<AppState>, cfg: Config) {
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("build pipeline runtime");
+        rt.block_on(pipeline::run_pipeline(handle, st, cfg));
+    });
+}
+
 #[tauri::command]
 fn start_pipeline(app: tauri::AppHandle, state: State<Arc<AppState>>) -> Result<(), String> {
     let cfg = Config::load(&config_path(&app));
@@ -1351,11 +1364,7 @@ fn start_pipeline(app: tauri::AppHandle, state: State<Arc<AppState>>) -> Result<
         return Err("設定不完整".into());
     }
     *state.running.lock().unwrap() = true;
-    let st = state.inner().clone();
-    let handle = app.clone();
-    tauri::async_runtime::spawn(async move {
-        pipeline::run_pipeline(handle, st, cfg).await;
-    });
+    spawn_pipeline(app.clone(), state.inner().clone(), cfg);
     Ok(())
 }
 
@@ -1387,11 +1396,7 @@ pub fn run() {
             if cfg.is_complete() {
                 let state: State<Arc<AppState>> = app.state();
                 *state.running.lock().unwrap() = true;
-                let st = state.inner().clone();
-                let handle = app.handle().clone();
-                tauri::async_runtime::spawn(async move {
-                    pipeline::run_pipeline(handle, st, cfg).await;
-                });
+                spawn_pipeline(app.handle().clone(), state.inner().clone(), cfg);
             }
             Ok(())
         })
