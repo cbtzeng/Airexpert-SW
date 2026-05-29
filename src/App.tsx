@@ -1,49 +1,96 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useState } from "react";
+import { api, onLog, onReading, onStatus } from "./api";
+import type { Config, PortInfo, Reading, StatusSnapshot } from "./types";
+import { StatusBar } from "./components/StatusBar";
+import { LiveReadings } from "./components/LiveReadings";
+import { UploadStatus } from "./components/UploadStatus";
+import { LogView } from "./components/LogView";
+import { SettingsPanel } from "./components/SettingsPanel";
 import "./App.css";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+const EMPTY_STATUS: StatusSnapshot = {
+  conn: null,
+  latest: null,
+  uploaded_count: 0,
+  buffered_count: 0,
+  last_upload_iso: null,
+  last_error: null,
+};
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+function App() {
+  const [status, setStatus] = useState<StatusSnapshot>(EMPTY_STATUS);
+  const [reading, setReading] = useState<Reading | null>(null);
+  const [config, setConfig] = useState<Config | null>(null);
+  const [ports, setPorts] = useState<PortInfo[]>([]);
+  const [logs, setLogs] = useState<string[]>([]);
+  const [testResult, setTestResult] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.getConfig().then(setConfig).catch(() => {});
+    api.getStatus().then(setStatus).catch(() => {});
+    api.listSerialPorts().then(setPorts).catch(() => {});
+
+    const unsubs: Array<() => void> = [];
+    onStatus((s) => setStatus(s)).then((u) => unsubs.push(u));
+    onReading((r) => setReading(r)).then((u) => unsubs.push(u));
+    onLog((line) =>
+      setLogs((prev) => [`${new Date().toLocaleTimeString()} ${line}`, ...prev].slice(0, 50)),
+    ).then((u) => unsubs.push(u));
+
+    return () => unsubs.forEach((u) => u());
+  }, []);
+
+  const updateConfig = (patch: Partial<Config>) =>
+    setConfig((c) => (c ? { ...c, ...patch } : c));
+
+  const save = async () => {
+    if (!config) return;
+    // 只持久化設定。不做 stop→start：stop 非同步，緊接 start 會與仍在睡的舊執行緒競態而雙開。
+    // 首次設定完成可按「開始」啟動；若管線已在執行，重啟 App 套用新設定。
+    try {
+      await api.setConfig(config);
+      setTestResult("已儲存。尚未啟動可按「開始」；若已在執行，重啟 App 套用新設定。");
+    } catch (e) {
+      setTestResult(`儲存失敗：${String(e)}`);
+    }
+  };
+
+  const test = async () => {
+    if (!config) return;
+    setTestResult("測試中…");
+    try {
+      await api.testSupabase(config.supabase_url, config.supabase_anon_key);
+      setTestResult("✓ Supabase 連線成功");
+    } catch (e) {
+      setTestResult(`✗ ${String(e)}`);
+    }
+  };
+
+  const refreshPorts = () => api.listSerialPorts().then(setPorts).catch(() => {});
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+    <main className="app">
+      <StatusBar
+        conn={status.conn}
+        port={config?.serial_port ?? ""}
+        intervalSecs={config?.poll_interval_secs ?? 0}
+        onStart={() => api.startPipeline().catch((e) => setTestResult(String(e)))}
+        onStop={() => api.stopPipeline()}
+      />
+      <LiveReadings reading={reading ?? status.latest} />
+      <UploadStatus status={status} />
+      {config && (
+        <SettingsPanel
+          config={config}
+          ports={ports}
+          onChange={updateConfig}
+          onSave={save}
+          onTest={test}
+          onRefreshPorts={refreshPorts}
+          testResult={testResult}
         />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
+      )}
+      <LogView lines={logs} />
     </main>
   );
 }
