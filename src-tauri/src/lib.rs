@@ -1,4 +1,5 @@
 pub mod protocol;
+pub mod config;
 
 use protocol::Reading;
 
