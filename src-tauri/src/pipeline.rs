@@ -108,7 +108,7 @@ pub async fn run_pipeline(app: AppHandle, state: Arc<AppState>, cfg: Config) {
         model: cfg.machine_model.clone(),
         modbus_address: cfg.modbus_address,
     };
-    let _ = uploader.ensure_machine(&machine).await;
+    let mut machine_registered = uploader.ensure_machine(&machine).await.is_ok();
 
     let mut reader = ModbusRtuReader::new(&cfg.serial_port, cfg.modbus_address);
     let interval = Duration::from_secs(cfg.poll_interval_secs);
@@ -122,6 +122,12 @@ pub async fn run_pipeline(app: AppHandle, state: Arc<AppState>, cfg: Config) {
             state.set_conn(ConnState::Disconnected);
             let _ = app.emit("status", state.snapshot());
             return;
+        }
+
+        // machine 列未註冊成功（例如首次啟動時離線）就重試，
+        // 否則 readings 會一直觸發外鍵違規而永遠補傳失敗。
+        if !machine_registered {
+            machine_registered = uploader.ensure_machine(&machine).await.is_ok();
         }
 
         let outcome = process_once(&mut reader, &uploader, &outbox, cfg.machine_id, Utc::now()).await;
@@ -155,6 +161,11 @@ pub async fn run_pipeline(app: AppHandle, state: Arc<AppState>, cfg: Config) {
             let _ = app.emit("status", state.snapshot());
             for backoff in [1u64, 2, 5, 10] {
                 tokio::time::sleep(Duration::from_secs(backoff)).await;
+                if !*state.running.lock().unwrap() {
+                    state.set_conn(ConnState::Disconnected);
+                    let _ = app.emit("status", state.snapshot());
+                    return;
+                }
                 let mut probe = ModbusRtuReader::new(&cfg.serial_port, cfg.modbus_address);
                 if probe.read_all().await.is_ok() {
                     reader = ModbusRtuReader::new(&cfg.serial_port, cfg.modbus_address);

@@ -32,6 +32,8 @@ pub fn machine_payload(m: &Machine) -> Value {
 }
 
 /// 把一筆讀數組成 readings 列的 JSON（整理欄 + raw 備份）。
+/// 僅含精選欄位；其餘暫存器（fan_current、軸承油分壓差、各 VFD 輸出等）全部保留在 raw，
+/// 需要時可從 raw 重算。欄位須與 supabase/schema.sql 的 readings 表一致。
 pub fn reading_payload(machine_id: Uuid, r: &Reading, ts: DateTime<Utc>) -> Value {
     json!({
         "machine_id": machine_id,
