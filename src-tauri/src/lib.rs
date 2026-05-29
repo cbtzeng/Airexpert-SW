@@ -1,5 +1,6 @@
 pub mod protocol;
 pub mod config;
+pub mod buffer;
 
 use protocol::Reading;
 
