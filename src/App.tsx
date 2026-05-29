@@ -30,14 +30,28 @@ function App() {
     api.getStatus().then(setStatus).catch(() => {});
     api.listSerialPorts().then(setPorts).catch(() => {});
 
+    let cancelled = false;
     const unsubs: Array<() => void> = [];
-    onStatus((s) => setStatus(s)).then((u) => unsubs.push(u));
-    onReading((r) => setReading(r)).then((u) => unsubs.push(u));
-    onLog((line) =>
-      setLogs((prev) => [`${new Date().toLocaleTimeString()} ${line}`, ...prev].slice(0, 50)),
-    ).then((u) => unsubs.push(u));
+    Promise.all([
+      onStatus((s) => setStatus(s)),
+      onReading((r) => setReading(r)),
+      onLog((line) =>
+        setLogs((prev) =>
+          [`${new Date().toLocaleTimeString()} ${line}`, ...prev].slice(0, 50),
+        ),
+      ),
+    ]).then((fns) => {
+      if (cancelled) {
+        fns.forEach((u) => u());
+      } else {
+        unsubs.push(...fns);
+      }
+    });
 
-    return () => unsubs.forEach((u) => u());
+    return () => {
+      cancelled = true;
+      unsubs.forEach((u) => u());
+    };
   }, []);
 
   const updateConfig = (patch: Partial<Config>) =>
@@ -75,7 +89,7 @@ function App() {
         port={config?.serial_port ?? ""}
         intervalSecs={config?.poll_interval_secs ?? 0}
         onStart={() => api.startPipeline().catch((e) => setTestResult(String(e)))}
-        onStop={() => api.stopPipeline()}
+        onStop={() => api.stopPipeline().catch((e) => setTestResult(String(e)))}
       />
       <LiveReadings reading={reading ?? status.latest} />
       <UploadStatus status={status} />
