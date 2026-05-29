@@ -2,6 +2,7 @@ pub mod protocol;
 pub mod config;
 pub mod buffer;
 pub mod supabase;
+pub mod modbus;
 
 use protocol::Reading;
 
