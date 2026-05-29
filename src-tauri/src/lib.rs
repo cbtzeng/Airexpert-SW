@@ -5,6 +5,7 @@ pub mod supabase;
 pub mod modbus;
 pub mod pipeline;
 pub mod serial;
+pub mod state;
 
 use protocol::Reading;
 
