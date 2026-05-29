@@ -4,6 +4,7 @@ pub mod buffer;
 pub mod supabase;
 pub mod modbus;
 pub mod pipeline;
+pub mod serial;
 
 use protocol::Reading;
 
