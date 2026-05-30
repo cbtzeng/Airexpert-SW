@@ -89,7 +89,7 @@ export function SettingsPanel({
 
       <div className="row">
         <button type="button" onClick={onTest}>測試上傳</button>
-        <button type="button" onClick={onSave}>儲存並套用</button>
+        <button type="button" className="primary" onClick={onSave}>儲存並套用</button>
         {testResult && <span className="muted">{testResult}</span>}
       </div>
     </div>

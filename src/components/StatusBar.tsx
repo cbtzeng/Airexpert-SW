@@ -19,7 +19,7 @@ export function StatusBar({ conn, port, intervalSecs, onStart, onStop }: Props) 
       <span className="muted">{intervalSecs}s</span>
       <span className="spacer" />
       {active ? (
-        <button onClick={onStop}>停止</button>
+        <button className="danger" onClick={onStop}>停止</button>
       ) : (
         <button onClick={onStart}>開始</button>
       )}

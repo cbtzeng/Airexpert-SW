@@ -6,7 +6,7 @@ export function UploadStatus({ status }: { status: StatusSnapshot }) {
     <div className="card">
       <h3>上傳狀態</h3>
       <div className="upload-row">
-        <span>最後上傳：{fmtTime(status.last_upload_iso)}</span>
+        <span className="upload-ok">最後上傳：{fmtTime(status.last_upload_iso)}{status.last_upload_iso ? " ✓" : ""}</span>
         <span>已上傳：{status.uploaded_count}</span>
         <span>待補：{status.buffered_count}</span>
       </div>

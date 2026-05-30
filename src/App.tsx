@@ -83,7 +83,7 @@ function App() {
   const refreshPorts = () => api.listSerialPorts().then(setPorts).catch(() => {});
 
   return (
-    <main className="app">
+    <main className="app theme-dark">
       <StatusBar
         conn={status.conn}
         port={config?.serial_port ?? ""}
