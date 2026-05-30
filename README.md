@@ -26,6 +26,21 @@ cd src-tauri && cargo test --lib
 npm test
 ```
 
+## 打包發行（出廠預填 Supabase）
+
+要讓用戶端零設定就能連線，於打包時用環境變數把你的 Supabase 烤進去（值不會進 repo）：
+
+```bash
+AIREXPERT_SUPABASE_URL="https://<your-ref>.supabase.co" \
+AIREXPERT_SUPABASE_ANON_KEY="<your-anon-public-key>" \
+npm run tauri build
+```
+
+- 未設這兩個環境變數打包 → 設定頁留空，由使用者自行輸入。
+- ⚠️ repo 為 public：**切勿** commit 任何真實金鑰。用 anon（public）key，不要用 service_role。
+- 上傳前須先在 Supabase SQL Editor 跑 `supabase/schema.sql` 建表。
+- 若改用 GitHub Actions 自動打包，可把這兩個值設為 Actions secret，在打包步驟注入。
+
 ## 目前進度
 
 - [x] 專案 scaffold（Tauri + React-TS）
