@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Config, PortInfo } from "../types";
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 export function SettingsPanel({
   config, ports, onChange, onSave, onTest, onRefreshPorts, testResult,
 }: Props) {
+  const [showKey, setShowKey] = useState(false);
   return (
     <div className="card">
       <h3>設定</h3>
@@ -57,11 +59,17 @@ export function SettingsPanel({
         />
 
         <label>Supabase anon key</label>
-        <input
-          type="text"
-          value={config.supabase_anon_key}
-          onChange={(e) => onChange({ supabase_anon_key: e.target.value })}
-        />
+        <div className="row">
+          <input
+            type={showKey ? "text" : "password"}
+            style={{ flex: 1 }}
+            value={config.supabase_anon_key}
+            onChange={(e) => onChange({ supabase_anon_key: e.target.value })}
+          />
+          <button type="button" onClick={() => setShowKey((v) => !v)}>
+            {showKey ? "隱藏" : "顯示"}
+          </button>
+        </div>
 
         <label>機台名稱</label>
         <input
