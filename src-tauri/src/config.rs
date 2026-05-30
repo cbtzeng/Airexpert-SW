@@ -45,16 +45,32 @@ impl Config {
             && self.poll_interval_secs > 0
     }
 
-    /// 從 JSON 檔載入；檔不存在或 JSON 損毀則回傳預設值（並補上新的 machine_id）。
+    /// 從 JSON 檔載入；空的 Supabase 欄位以編譯期環境變數預設值補上。
     pub fn load(path: &Path) -> Self {
-        std::fs::read_to_string(path)
+        Self::load_with_defaults(
+            path,
+            option_env!("AIREXPERT_SUPABASE_URL").unwrap_or(""),
+            option_env!("AIREXPERT_SUPABASE_ANON_KEY").unwrap_or(""),
+        )
+    }
+
+    /// 可測版本：明確傳入 Supabase 預設值。
+    pub fn load_with_defaults(path: &Path, url_default: &str, key_default: &str) -> Self {
+        let mut c = std::fs::read_to_string(path)
             .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
+            .and_then(|s| serde_json::from_str::<Config>(&s).ok())
             .unwrap_or_else(|| {
                 let mut c = Config::default();
                 c.machine_id = Uuid::new_v4();
                 c
-            })
+            });
+        if c.supabase_url.is_empty() {
+            c.supabase_url = url_default.to_string();
+        }
+        if c.supabase_anon_key.is_empty() {
+            c.supabase_anon_key = key_default.to_string();
+        }
+        c
     }
 
     /// 存成 JSON（建立父目錄）。
@@ -114,5 +130,42 @@ mod tests {
         c.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(c, loaded);
+    }
+
+    #[test]
+    fn defaults_fill_empty_supabase_when_file_missing() {
+        let path = std::path::Path::new("/nonexistent/airexpert/config.json");
+        let c = Config::load_with_defaults(path, "https://demo.supabase.co", "anonkey123");
+        assert_eq!(c.supabase_url, "https://demo.supabase.co");
+        assert_eq!(c.supabase_anon_key, "anonkey123");
+        assert_ne!(c.machine_id, Uuid::nil());
+    }
+
+    #[test]
+    fn defaults_do_not_override_existing_supabase_values() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        let mut saved = Config::default();
+        saved.machine_id = Uuid::new_v4();
+        saved.supabase_url = "https://real.supabase.co".into();
+        saved.supabase_anon_key = "realkey".into();
+        saved.save(&path).unwrap();
+        let c = Config::load_with_defaults(&path, "https://demo.supabase.co", "anonkey123");
+        assert_eq!(c.supabase_url, "https://real.supabase.co");
+        assert_eq!(c.supabase_anon_key, "realkey");
+    }
+
+    #[test]
+    fn defaults_fill_only_empty_fields_on_existing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        let mut saved = Config::default();
+        saved.machine_id = Uuid::new_v4();
+        saved.serial_port = "/dev/tty.usbserial-1".into();
+        saved.save(&path).unwrap();
+        let c = Config::load_with_defaults(&path, "https://demo.supabase.co", "anonkey123");
+        assert_eq!(c.serial_port, "/dev/tty.usbserial-1");
+        assert_eq!(c.supabase_url, "https://demo.supabase.co");
+        assert_eq!(c.supabase_anon_key, "anonkey123");
     }
 }
