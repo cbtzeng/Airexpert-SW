@@ -1,62 +1,95 @@
+/* 主題變數：未來新增 .app.theme-light 即可切換風格 B */
+.app.theme-dark {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #0f172a;
+  --logbg: #020617;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --faint: #64748b;
+  --border: #334155;
+  --accent: #22c55e;
+  --accent-ink: #052e16;
+  --warn: #fbbf24;
+  --danger: #ef4444;
+  --pill-ok-bg: #14532d;
+  --pill-ok-text: #86efac;
+  --pill-bg: #334155;
+  --pill-text: #cbd5e1;
+}
+
 :root {
   font-family: -apple-system, system-ui, "PingFang TC", sans-serif;
-  color: #1f2937;
-  background: #f3f4f6;
 }
 
 .app {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 12px 16px 32px;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 16px 20px 28px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  box-sizing: border-box;
 }
 
+/* 狀態列 */
 .statusbar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 8px 12px;
-}
-.statusbar .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-.statusbar .spacer { flex: 1; }
-.muted { color: #6b7280; font-size: 0.9em; }
-.error { color: #dc2626; }
-
-.card {
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 12px 16px;
-}
-.card h3 { margin: 0 0 8px; font-size: 1rem; }
-.card h4 { margin: 0 0 4px; font-size: 0.85rem; color: #374151; }
-
-.reading-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 10px 16px;
 }
-.reading-item { display: flex; justify-content: space-between; padding: 2px 0; }
-.reading-label { color: #6b7280; }
-.reading-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+.statusbar .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.statusbar strong { font-size: 16px; }
+.statusbar .spacer { flex: 1; }
+.muted { color: var(--muted); font-size: 0.85em; }
+.error { color: #fca5a5; }
 
-.upload-row { display: flex; gap: 18px; flex-wrap: wrap; }
-
-.form-grid {
-  display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: 8px 12px;
-  align-items: center;
-  margin-bottom: 12px;
+/* 卡片 */
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 16px 18px;
 }
-.form-grid input, .form-grid select { padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 6px; }
+.card h3 { margin: 0 0 12px; font-size: 15px; }
+.card-head { display: flex; align-items: center; margin-bottom: 12px; }
+.card-head h3 { margin: 0; }
+.card-head .spacer { flex: 1; }
+
+/* 指標磚 */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { background: var(--surface-2); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.tile-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile-value.warn { color: var(--warn); }
+.tile-label { font-size: 12px; color: var(--muted); }
+
+/* 狀態膠囊 */
+.pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.pill { padding: 6px 12px; border-radius: 999px; font-size: 12px; background: var(--pill-bg); color: var(--pill-text); }
+.pill.ok { background: var(--pill-ok-bg); color: var(--pill-ok-text); font-weight: 600; }
+
+/* 上傳狀態 */
+.upload-row { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; }
+.upload-ok { color: var(--pill-ok-text); }
+
+/* 設定表單 */
+.form-grid { display: grid; grid-template-columns: 130px 1fr; gap: 10px 12px; align-items: center; margin-bottom: 12px; }
+.form-grid > label { color: var(--muted); font-size: 13px; }
+.form-grid input, .form-grid select {
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-2); color: var(--text); font-size: 13px; width: 100%; box-sizing: border-box;
+}
 .row { display: flex; gap: 8px; align-items: center; }
-button { padding: 6px 14px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; cursor: pointer; }
-button:hover { background: #f9fafb; }
+button {
+  padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-2); color: var(--text); cursor: pointer; font-size: 13px;
+}
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
 
-.log { background: #111827; color: #d1d5db; padding: 8px; border-radius: 6px; max-height: 160px; overflow: auto; font-size: 0.8rem; white-space: pre-wrap; }
+/* log */
+.log { background: var(--logbg); color: var(--faint); padding: 10px 12px; border-radius: 10px; max-height: 150px; overflow: auto; font-size: 11px; white-space: pre-wrap; line-height: 1.6; }
