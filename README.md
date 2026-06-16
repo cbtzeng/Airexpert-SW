@@ -7,6 +7,7 @@ macOS 桌面應用：透過 USB ↔ RS485 連接空壓機（Modbus RTU），定�
 
 ## 文件
 
+- [`docs/現場測試與上線.md`](docs/現場測試與上線.md) — 環境/build/Supabase/硬體流程 + 現場上線檢查清單
 - [`docs/SPEC.md`](docs/SPEC.md) — 規格與架構
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — RS485 Modbus 協議解碼（程式真理來源）
 - `docs/6080 6090 运行参数 RS485通讯协议.xlsx` — 原始協議檔
